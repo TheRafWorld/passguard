@@ -22,7 +22,7 @@ accept an arbitrary number of positional component arguments dynamically.
 """
 
 # Setting up the Drafter framework for release with a custom website style, title, and metadata.
-set_website_style("yorha")
+set_website_style("default")
 set_website_title("PassGuard")
 set_site_information(
     author = "Rafael Gibrial",
@@ -76,6 +76,29 @@ class State:
 # FUNCTIONS
 # ==========================================
 
+# Helper function to create a navigation bar with consistent layout and 
+# design properties, allowing users to easily navigate between pages.
+def nav_bar() -> PageContent:
+    """
+    Consistent navigation bar so users can easily find all pages, including Audit History.
+    """
+    return Row(
+        Button("Home", index, style_padding="0.45rem 0.75rem", style_font_size="0.92rem"),
+        Button("Password Analyzer", analyzer, style_padding="0.45rem 0.75rem", style_font_size="0.92rem"),
+        Button("Audit History", history, style_padding="0.45rem 0.75rem", style_font_size="0.92rem"),
+        Button("Security Tips", tips, style_padding="0.45rem 0.75rem", style_font_size="0.92rem"),
+        Button("About", about, style_padding="0.45rem 0.75rem", style_font_size="0.92rem"),
+        style_display="flex",
+        style_flex_wrap="nowrap",
+        style_justify_content="center",
+        style_align_items="center",
+        style_gap="0.4rem",
+        style_padding_bottom="1rem",
+        style_margin_bottom="1.25rem",
+        style_border_bottom="1px solid #cbd5e1",
+        style_width="100%"
+    )
+
 # Helper function to create a styled page container with consistent layout and 
 # design properties utilizing variadic unpacking (*contents)
 # *contents allows for any number of child components to be passed in, enabling flexible layout composition.
@@ -90,18 +113,101 @@ def styled_page_container(*contents) -> PageContent:
     Returns:
         PageContent: A styled Div container with the specified contents.
     """
-    return Div(
+    card = Div(
+        nav_bar(),
         *contents,
-        style_display = "flex",
-        style_flex_direction = "column",
-        style_align_items = "center",
+        style_display="flex",
+        style_flex_direction="column",
+        style_align_items="center",
+        style_max_width="820px",
         style_width="100%",
-        style_padding = "2rem",
-        style_border = "2px solid black",
-        style_border_radius = "8px",
-        style_margin = "8px",
-        style_text_align = "center"
+        style_margin="2rem auto",
+        style_padding="2.25rem",
+        style_background_color="#ffffff",
+        style_color="#0f172a",
+        style_font_family="'Segoe UI', system-ui, -apple-system, sans-serif",
+        style_line_height="1.65",
+        style_border="1px solid #cbd5e1",
+        style_border_top="5px solid #2563eb",
+        style_border_radius="16px",
+        style_box_shadow="0 14px 35px rgba(15, 23, 42, 0.14)",
+        style_text_align="center"
     )
+    return Div(
+        card,
+        style_display="flex",
+        style_flex_direction="column",
+        style_justify_content="center",
+        style_align_items="flex-start",
+        style_width="100%",
+        style_padding="1.5rem 0.75rem",
+        style_border_radius="16px 16px",
+        style_background="linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #1d4ed8 100%)"
+    )
+
+# Helper function to return an emoji indicator next to the password rating based on score.
+def rating_emoji(score: int) -> str:
+    """
+    Returns an emoji indicator based on the password score.
+
+    Args:
+        score (int): The password score.
+
+    Returns:
+        str: The emoji representing the password rating.
+    """
+    if score >= 80:
+        return "🛡️"
+    if score >= 60:
+        return "⚡"
+    if score >= 40:
+        return "⚠️"
+    return "🚨"
+
+# Helper function to generate actionable tips for any failed checks so users know how to reach 100/100.
+def improvement_tips(checks: list[tuple[str, bool]], score: int) -> list[str]:
+    """
+    This function generates actionable tips for any failed checks so users know how to reach 100/100.
+
+    Args:
+        checks (list[tuple[str, bool]]): A list of tuples containing the check name and its result.
+        score (int): The current password score.
+
+    Returns:
+        list[str]: A list of improvement tips.
+    """
+    if not checks:
+        return []
+    if score == 100:
+        return ["Max score reached! Keep this password unique and avoid reusing it."]
+
+    tips = []
+    for rule, passed in checks:
+        if passed:
+            continue
+        if "8+ characters" in rule:
+            tips.append("Make the password at least 8 characters long.")
+        elif "12+ characters" in rule:
+            tips.append("Expand to 12+ characters to earn the full length bonus.")
+        elif "uppercase & lowercase" in rule:
+            tips.append("Include both uppercase (A-Z) and lowercase (a-z) letters.")
+        elif "numbers" in rule:
+            tips.append("Add at least one number (0-9).")
+        elif "Strict Mode: Contains symbols" in rule:
+            tips.append("Add a special symbol (such as !, @, #, or $) to satisfy Strict Mode.")
+        elif "Personal Standard" in rule:
+            tips.append("For Personal mode, use 10+ characters and include a symbol to avoid the -10 penalty.")
+        elif "Corporate Standard" in rule:
+            tips.append("For Corporate mode, use 12+ characters and include a symbol to avoid the -15 penalty.")
+        elif "Government Standard" in rule:
+            tips.append("For Government mode, use at least 14 characters to avoid the -20 penalty.")
+        else:
+            tips.append(f"Address missing requirement: {rule}")
+
+    if not tips:
+        return ["All listed checks passed! Enable Strict Mode or check category rules to see if any extra modifiers apply."]
+
+    return tips
 
 # Decomposed helper functions for password evaluation logic
 # Each evaluation aspect (length, variety, modifiers) is handled in its own function, 
@@ -110,13 +216,13 @@ def styled_page_container(*contents) -> PageContent:
 # This function evaluates the password length and returns a score and a list of checks.
 def eval_length_rules(password: str) -> tuple[int, list[tuple[str, bool]]]:
     """
-        This function evaluates the password length and returns a score and 
-        a list of checks that evaluated to True for the password.
-        
-        Args:
-            password (str): The password to evaluate.
-        Returns:
-            tuple[int, list[tuple[str, bool]]]: Score and list of checks for length rules.
+    This function evaluates the password length and returns a score and 
+    a list of checks that evaluated to True for the password.
+    
+    Args:
+        password (str): The password to evaluate.
+    Returns:
+        tuple[int, list[tuple[str, bool]]]: Score and list of checks for length rules.
     """
     score = 0
     checks = []
@@ -127,9 +233,9 @@ def eval_length_rules(password: str) -> tuple[int, list[tuple[str, bool]]]:
         checks.append(("Length: 8+ characters", False))
 
     if len(password) >= 12:
-        checks.append(("Length: 12+ characters (+40 pts)", True))
+        checks.append(("Length: 12+ characters (+60 pts)", True))
     else:
-        checks.append(("Length: 12+ characters (+40 pts)", False))
+        checks.append(("Length: 12+ characters (+60 pts)", False))
 
     if len(password) < 8:
         score += 10
@@ -142,13 +248,13 @@ def eval_length_rules(password: str) -> tuple[int, list[tuple[str, bool]]]:
 
 def eval_variety_rules(password: str) -> tuple[int, list[tuple[str, bool]]]:
     """
-            This function evaluates the password variety and returns a score and 
-            a list of checks that evaluated to True for the password.
-            
-            Args:
-                password (str): The password to evaluate.
-            Returns:
-                tuple[int, list[tuple[str, bool]]]: Score and list of checks for variety rules.
+    This function evaluates the password variety and returns a score and 
+    a list of checks that evaluated to True for the password.
+    
+    Args:
+        password (str): The password to evaluate.
+    Returns:
+        tuple[int, list[tuple[str, bool]]]: Score and list of checks for variety rules.
     """
     score = 0
     checks = []
@@ -183,15 +289,15 @@ def eval_variety_rules(password: str) -> tuple[int, list[tuple[str, bool]]]:
 
 def eval_modifiers(password: str, is_strict: bool, category: str) -> tuple[int, list[tuple[str, bool]]]:
     """
-            Helper function to apply strict mode and category-specific rules.
-            
-            Args:
-                password (str): The password to evaluate.
-                is_strict (bool): Indicates whether strict mode is enabled.
-                category (str): The category of the password.
-            Returns:
-                tuple[int, list[tuple[str, bool]]]: Score modifier and list of checks for modifier rules.
-        """
+    Helper function to apply strict mode and category-specific rules.
+    
+    Args:
+        password (str): The password to evaluate.
+        is_strict (bool): Indicates whether strict mode is enabled.
+        category (str): The category of the password.
+    Returns:
+        tuple[int, list[tuple[str, bool]]]: Score modifier and list of checks for modifier rules.
+    """
     score_modifier = 0
     checks = []
 
@@ -233,15 +339,15 @@ def eval_modifiers(password: str, is_strict: bool, category: str) -> tuple[int, 
 
 def eval_password(password: str, is_strict: bool, category: str) -> tuple[int, str, list[tuple[str, bool]]]:
     """
-        This main evaluation function coordinates helper decomposition to 
-        compute the final password score, rating label, and rule checks.
-        
-        Args:
-            password (str): The password to evaluate.
-            is_strict (bool): Indicates whether strict mode is enabled.
-            category (str): The category of the password.
-        Returns:
-            tuple[int, str, list[tuple[str, bool]]]: Score, rating label, and checks.
+    This main evaluation function coordinates helper decomposition to 
+    compute the final password score, rating label, and rule checks.
+    
+    Args:
+        password (str): The password to evaluate.
+        is_strict (bool): Indicates whether strict mode is enabled.
+        category (str): The category of the password.
+    Returns:
+        tuple[int, str, list[tuple[str, bool]]]: Score, rating label, and checks.
     """
     if not password:
         return 0, "Empty", []
@@ -271,12 +377,12 @@ def eval_password(password: str, is_strict: bool, category: str) -> tuple[int, s
 
 def mask_password(password: str) -> str:
     """
-        This function returns a partially obscured version of the password.
-        
-        Args:
-            password (str): The password to obscure.
-        Returns:
-            str: The masked password.
+    This function returns a partially obscured version of the password.
+    
+    Args:
+        password (str): The password to obscure.
+    Returns:
+        str: The masked password.
     """
     if len(password) <= 4:
         return "****"
@@ -320,35 +426,98 @@ def index(state: State) -> Page:
 # Route 3: Analyzer page where users can input their password and select options for evaluation.
 @route("/analyzer")
 def analyzer(state: State) -> Page:
-    """Analyzer page containing input fields (TextBox, CheckBox, SelectBox)."""
+    """Analyzer page with grouped cards for password input, strict mode, and standard selection."""
+    password_box = Div(
+        Paragraph(
+            "Enter a password to evaluate its strength based on length, character variety, and category rules.",
+            style_margin="0 0 0.6rem 0",
+            style_color="#334155",
+            style_font_size="0.95rem"
+        ),
+        TextBox(
+            "current_password",
+            label="Enter Password",
+            style_width="100%",
+            style_padding="0.4rem 0.6rem",
+            style_border="1px solid #cbd5e1",
+            style_border_radius="6px"
+        ),
+        style_display="flex",
+        style_flex_direction="column",
+        style_align_items="center",
+        style_text_align="center",
+        style_width="100%",
+        style_max_width="520px",
+        style_padding="1rem",
+        style_margin_bottom="1rem",
+        style_background_color="#f8fafc",
+        style_border="1px solid #cbd5e1",
+        style_border_radius="10px"
+    )
+
+    strict_box = Div(
+        Row(
+            CheckBox(
+                "is_strict",
+                label="Enforce Strict Mode",
+            ),
+            Span(
+                "Requires symbols and adjusts your score depending on whether symbols are present.",
+                style_color="#475569",
+                style_font_size="0.92rem",
+                style_text_align="left"
+            ),
+            style_display="flex",
+            style_flex_wrap="nowrap",
+            style_align_items="center",
+            style_justify_content="flex-start",
+            style_gap="0.75rem",
+            style_width="100%"
+        ),
+        style_width="100%",
+        style_max_width="520px",
+        style_padding="1rem 1.25rem",
+        style_margin_bottom="1rem",
+        style_background_color="#f8fafc",
+        style_border="1px solid #cbd5e1",
+        style_border_radius="10px"
+    )
+
+    standard_box = Div(
+        Paragraph(
+            "Choose a security standard to evaluate your password against category-specific rules:",
+            style_margin="0 0 0.6rem 0",
+            style_color="#334155"
+        ),
+        SelectBox("active_category", ["Personal", "Corporate", "Government"], label="Security Standard"),
+        style_width="100%",
+        style_max_width="520px",
+        style_padding="1rem 1.25rem",
+        style_margin_bottom="1.25rem",
+        style_background_color="#f8fafc",
+        style_border="1px solid #cbd5e1",
+        style_border_radius="10px"
+    )
+
     analyzer_content = styled_page_container(
         Header("Password Analyzer", 2),
-        Span(
-            "Enter your password below to evaluate its strength based on length, character variety, and category-specific rules.",
-            LineBreak(),
-            TextBox("current_password", label="Enter Password"),
-            LineBreak(),
-            CheckBox("is_strict", label="Enforce Strict Mode"),
-            "Enable strict mode to require symbols in your password, which may affect the score.",
-            LineBreak(),
-            "Choose a security standard below to evaluate your password against category-specific rules.",
-            LineBreak(),
-            SelectBox("active_category", ["Personal", "Corporate", "Government"], label="Security Standard"),
-        ),
-        Button("Analyze Strength", submit_analysis),
-        LineBreak(),
-        Button("Back to Home", index)
+        password_box,
+        strict_box,
+        standard_box,
+        Button("Analyze Strength", submit_analysis)
     )
-    
+
     return Page(state, [analyzer_content])
 
 # Route 4: Results page where users can view the evaluation breakdown of their password, i
 # ncluding score, rating label, and checks with visual indicators.
 @route("/results")
 def results(state: State) -> Page:
-    """Results page displaying the evaluation breakdown with checkmarks/crosses."""
-    latest = state.history[-1] if state.history else PasswordRecord("****", 0, "No Analysis", [])
-    
+    """Results page displaying the evaluation breakdown with checkmarks/crosses and improvement tips."""
+    if len(state.history) > 0:
+        latest = state.history[-1]
+    else:
+        latest = PasswordRecord("****", 0, "No Analysis", [])
     # Preparing a display list of checks with visual indicators (checkmarks and crosses) for user-friendly feedback.
     check_display_list = []
     for rule, passed in latest.checks:
@@ -356,13 +525,18 @@ def results(state: State) -> Page:
             check_display_list.append("✅ " + rule)
         else:
             check_display_list.append("❌ " + rule)
-    
+
+    badge = rating_emoji(latest.score)
+    tips_list = improvement_tips(latest.checks, latest.score)
+
     results_content = styled_page_container(
         Header("Results", 2),
-        Header(f"Score: {latest.score} / 100 ({latest.rating_label})", 3),
+        Header(f"Score: {latest.score} / 100 ({latest.rating_label}) {badge}", 3),
         Paragraph(f"Evaluated Password: {latest.masked_password}"),
         Header("Condition Breakdown", 4),
         BulletedList(check_display_list) if check_display_list else Paragraph("No checks available."),
+        Header("How to Improve Your Score", 4),
+        BulletedList(tips_list) if tips_list else Paragraph("Run an analysis to see personalized improvement tips."),
         LineBreak(),
         Row(
             Button("Test Another", analyzer),
@@ -370,7 +544,7 @@ def results(state: State) -> Page:
             Button("Back to Home", index)
         )
     )
-    
+
     return Page(state, [results_content])
 
 # Route 5: History page where users can view a log of their previous password evaluations, 
@@ -400,14 +574,40 @@ def history(state: State) -> Page:
 # Route 6: Tips page where users can access security guidelines and best practices for creating strong passwords.
 @route("/tips")
 def tips(state: State) -> Page:
-    """Tips page providing security guidelines."""
+    """Tips page providing structured security guidelines and best practices."""
+    tips_list = [
+        "🔑 Use long passphrases (4+ random words or 12+ characters) instead of short, predictable words.",
+        "🚫 Never reuse passwords across different accounts—especially email, banking, and school/work logins.",
+        "🔢 Mix uppercase letters, lowercase letters, numbers, and symbols to raise strength and avoid penalties.",
+        "🛡️ Turn on multi-factor authentication (MFA) and use a password manager to store unique credentials safely."
+    ]
+
+    tips_card = Div(
+        BulletedList(tips_list),
+        style_text_align="left",
+        style_max_width="560px",
+        style_width="100%",
+        style_padding="1rem 1.25rem",
+        style_margin_bottom="1.25rem",
+        style_background_color="#f8fafc",
+        style_border="1px solid #cbd5e1",
+        style_border_radius="10px"
+    )
+
     tips_content = styled_page_container(
         Header("Security Tips", 2),
-        Paragraph("1. Use passphrases combining 4+ random words."),
-        Paragraph("2. Avoid reusing passwords across critical services."),
-        LineBreak(),
-        Button("Back to Home", index)
+        Paragraph(
+            "Practical habits to make your passwords harder to guess or crack:",
+            style_color="#334155",
+            style_margin_bottom="0.75rem"
+        ),
+        tips_card,
+        Row(
+            Button("Try the Analyzer", analyzer),
+            Button("Back to Home", index)
+        )
     )
+
     return Page(state, [tips_content])
 
 # Route 7: About page where users can learn about the application architecture, purpose, and development details.
@@ -428,23 +628,127 @@ def about(state: State) -> Page:
 # UNIT TESTS
 # ==========================================
 
+# Unit test for the nav_bar function
+assert_equal(
+    nav_bar(),
+    Row(
+        Button("Home", index, style_padding="0.45rem 0.75rem", style_font_size="0.92rem"),
+        Button("Password Analyzer", analyzer, style_padding="0.45rem 0.75rem", style_font_size="0.92rem"),
+        Button("Audit History", history, style_padding="0.45rem 0.75rem", style_font_size="0.92rem"),
+        Button("Security Tips", tips, style_padding="0.45rem 0.75rem", style_font_size="0.92rem"),
+        Button("About", about, style_padding="0.45rem 0.75rem", style_font_size="0.92rem"),
+        style_display="flex",
+        style_flex_wrap="nowrap",
+        style_justify_content="center",
+        style_align_items="center",
+        style_gap="0.4rem",
+        style_padding_bottom="1rem",
+        style_margin_bottom="1.25rem",
+        style_border_bottom="1px solid #cbd5e1",
+        style_width="100%"
+    )
+)
+
 # Unit test for the styled_page_container function
 assert_equal(
     styled_page_container(Header("Test Header", 1), Paragraph("Test Paragraph")),
     Div(
-        Header("Test Header", 1),
-        Paragraph("Test Paragraph"),
-        style_display = "flex",
-        style_flex_direction = "column",
-        style_align_items = "center",
+        Div(
+            nav_bar(),
+            Header("Test Header", 1),
+            Paragraph("Test Paragraph"),
+            style_display="flex",
+            style_flex_direction="column",
+            style_align_items="center",
+            style_max_width="820px",
+            style_width="100%",
+            style_margin="2rem auto",
+            style_padding="2.25rem",
+            style_background_color="#ffffff",
+            style_color="#0f172a",
+            style_font_family="'Segoe UI', system-ui, -apple-system, sans-serif",
+            style_line_height="1.65",
+            style_border="1px solid #cbd5e1",
+            style_border_top="5px solid #2563eb",
+            style_border_radius="16px",
+            style_box_shadow="0 14px 35px rgba(15, 23, 42, 0.14)",
+            style_text_align="center"
+        ),
+        style_display="flex",
+        style_flex_direction="column",
+        style_justify_content="center",
+        style_align_items="flex-start",
         style_width="100%",
-        style_padding = "2rem",
-        style_border = "2px solid black",
-        style_border_radius = "8px",
-        style_margin = "8px",
-        style_text_align = "center"
+        style_padding="1.5rem 0.75rem",
+        style_border_radius="16px 16px",
+        style_background="linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #1d4ed8 100%)"
     )
-)   
+)
+
+# Unit tests for rating_emoji
+assert_equal(rating_emoji(90), "🛡️")
+assert_equal(rating_emoji(65), "⚡")
+assert_equal(rating_emoji(45), "⚠️")
+assert_equal(rating_emoji(20), "🚨")
+
+# Unit tests for improvement_tips
+assert_equal(
+    improvement_tips([("Length: 12+ characters (+60 pts)", False)], 50),
+    ["Expand to 12+ characters to earn the full length bonus."]
+)
+assert_equal(
+    improvement_tips([("Length: 8+ characters", True)], 100),
+    ["Max score reached! Keep this password unique and avoid reusing it."]
+)
+assert_equal(improvement_tips([], 0), [])
+
+# Unit tests for eval_length_rules
+assert_equal(
+    eval_length_rules("Abc1!"),
+    (10, [("Length: 8+ characters", False), ("Length: 12+ characters (+60 pts)", False)])
+)
+assert_equal(
+    eval_length_rules("Abc12345!"),
+    (40, [("Length: 8+ characters", True), ("Length: 12+ characters (+60 pts)", False)])
+)
+assert_equal(
+    eval_length_rules("SecretPass123!"),
+    (60, [("Length: 8+ characters", True), ("Length: 12+ characters (+60 pts)", True)])
+)
+
+# Unit tests for eval_variety_rules
+assert_equal(
+    eval_variety_rules("secret1"),
+    (15, [("Contains uppercase & lowercase letters", False), ("Contains numbers", True)])
+)
+assert_equal(
+    eval_variety_rules("SecretPass!"),
+    (15, [("Contains uppercase & lowercase letters", True), ("Contains numbers", False)])
+)
+assert_equal(
+    eval_variety_rules("Secret123"),
+    (30, [("Contains uppercase & lowercase letters", True), ("Contains numbers", True)])
+)
+
+# Unit tests for eval_modifiers
+assert_equal(
+    eval_modifiers("Short1", True, "Personal"),
+    (-25, [
+        ("Strict Mode: Contains symbols", False),
+        ("Personal Standard: 10+ characters & symbols", False)
+    ])
+)
+assert_equal(
+    eval_modifiers("CorporatePass123!", True, "Corporate"),
+    (10, [
+        ("Strict Mode: Contains symbols", True),
+        ("Corporate Standard: 12+ characters & symbols", True)
+    ])
+)
+assert_equal(
+    eval_modifiers("GovernmentPass123!", False, "Government"),
+    (0, [("Government Standard: 14+ characters", True)])
+)
 
 # Unit test for the evaluate_password function with a sample password
 assert_equal(
@@ -454,7 +758,7 @@ assert_equal(
         "Strong",
         [
             ("Length: 8+ characters", True),
-            ("Length: 12+ characters (+40 pts)", False),
+            ("Length: 12+ characters (+60 pts)", False),
             ("Contains uppercase & lowercase letters", True),
             ("Contains numbers", True),
             ("Personal Standard: 10+ characters & symbols", True)
@@ -476,25 +780,30 @@ assert_equal(
             current_password="",
             history=[PasswordRecord("Secr******", 70, "Strong", [
                 ("Length: 8+ characters", True),
-                ("Length: 12+ characters (+40 pts)", False),
+                ("Length: 12+ characters (+60 pts)", False),
                 ("Contains uppercase & lowercase letters", True),
                 ("Contains numbers", True),
                 ("Personal Standard: 10+ characters & symbols", True)
             ])],
-            is_strict = False,
-            active_category = "Personal"
+            is_strict=False,
+            active_category="Personal"
         ),
         [
             styled_page_container(
                 Header("Results", 2),
-                Header("Score: 70 / 100 (Strong)", 3),
+                Header("Score: 70 / 100 (Strong) ⚡", 3),
                 Paragraph("Evaluated Password: Secr******"),
                 Header("Condition Breakdown", 4),
                 BulletedList([
                     "✅ Length: 8+ characters",
-                    "❌ Length: 12+ characters (+40 pts)",
+                    "❌ Length: 12+ characters (+60 pts)",
                     "✅ Contains uppercase & lowercase letters",
-                    "✅ Contains numbers"
+                    "✅ Contains numbers",
+                    "✅ Personal Standard: 10+ characters & symbols"
+                ]),
+                Header("How to Improve Your Score", 4),
+                BulletedList([
+                    "Expand to 12+ characters to earn the full length bonus."
                 ]),
                 LineBreak(),
                 Row(
@@ -542,36 +851,91 @@ assert_equal(
             current_password="",
             history=[],
             is_strict=False,
-            active_category="Personal",
+            active_category="Personal"
         ),
         [
             styled_page_container(
                 Header("Password Analyzer", 2),
-                Span(
-                    "Enter your password below to evaluate its strength based on length, character variety, and category-specific rules.",
-                    LineBreak(),
-                    TextBox("current_password", label="Enter Password"),
-                    LineBreak(),
-                    CheckBox("is_strict", label="Enforce Strict Mode"),
-                    "Enable strict mode to require symbols in your password, which may affect the score.",
-                    LineBreak(),
-                    "Choose a security standard below to evaluate your password against category-specific rules.",
-                    LineBreak(),
-                    SelectBox("active_category", ["Personal", "Corporate", "Government"], label="Security Standard"),
+                Div(
+                    Paragraph(
+                        "Enter a password to evaluate its strength based on length, character variety, and category rules.",
+                        style_margin="0 0 0.6rem 0",
+                        style_color="#334155",
+                        style_font_size="0.95rem"
+                    ),
+                    TextBox(
+                        "current_password",
+                        label="Enter Password",
+                        style_width="100%",
+                        style_padding="0.4rem 0.6rem",
+                        style_border="1px solid #cbd5e1",
+                        style_border_radius="6px"
+                    ),
+                    style_display="flex",
+                    style_flex_direction="column",
+                    style_align_items="center",
+                    style_text_align="center",
+                    style_width="100%",
+                    style_max_width="520px",
+                    style_padding="1rem",
+                    style_margin_bottom="1rem",
+                    style_background_color="#f8fafc",
+                    style_border="1px solid #cbd5e1",
+                    style_border_radius="10px"
                 ),
-                Button("Analyze Strength", submit_analysis),
-                LineBreak(),
-                Button("Back to Home", index),
+                Div(
+                    Row(
+                        CheckBox(
+                            "is_strict",
+                            label="Enforce Strict Mode",
+                        ),
+                        Span(
+                            "Requires symbols and adjusts your score depending on whether symbols are present.",
+                            style_color="#475569",
+                            style_font_size="0.92rem",
+                            style_text_align="left"
+                        ),
+                        style_display="flex",
+                        style_flex_wrap="nowrap",
+                        style_align_items="center",
+                        style_justify_content="flex-start",
+                        style_gap="0.75rem",
+                        style_width="100%"
+                    ),
+                    style_width="100%",
+                    style_max_width="520px",
+                    style_padding="1rem 1.25rem",
+                    style_margin_bottom="1rem",
+                    style_background_color="#f8fafc",
+                    style_border="1px solid #cbd5e1",
+                    style_border_radius="10px"
+                ),
+                Div(
+                    Paragraph(
+                        "Choose a security standard to evaluate your password against category-specific rules:",
+                        style_margin="0 0 0.6rem 0",
+                        style_color="#334155"
+                    ),
+                    SelectBox("active_category", ["Personal", "Corporate", "Government"], label="Security Standard"),
+                    style_width="100%",
+                    style_max_width="520px",
+                    style_padding="1rem 1.25rem",
+                    style_margin_bottom="1.25rem",
+                    style_background_color="#f8fafc",
+                    style_border="1px solid #cbd5e1",
+                    style_border_radius="10px"
+                ),
+                Button("Analyze Strength", submit_analysis)
             )
-        ],
-    ),
+        ]
+    )
 )
 
 # Unit test for the results route to ensure correct page rendering and state management
 assert_equal(
     results(State(history=[PasswordRecord("Secr******", 70, "Strong", [
         ("Length: 8+ characters", True),
-        ("Length: 12+ characters (+40 pts)", False),
+        ("Length: 12+ characters (+60 pts)", False),
         ("Contains uppercase & lowercase letters", True),
         ("Contains numbers", True)
     ])])),
@@ -580,7 +944,7 @@ assert_equal(
             current_password="",
             history=[PasswordRecord("Secr******", 70, "Strong", [
                 ("Length: 8+ characters", True),
-                ("Length: 12+ characters (+40 pts)", False),
+                ("Length: 12+ characters (+60 pts)", False),
                 ("Contains uppercase & lowercase letters", True),
                 ("Contains numbers", True)
             ])],
@@ -590,31 +954,35 @@ assert_equal(
         [
             styled_page_container(
                 Header("Results", 2),
-                Header("Score: 70 / 100 (Strong)", 3),
+                Header("Score: 70 / 100 (Strong) ⚡", 3),
                 Paragraph("Evaluated Password: Secr******"),
                 Header("Condition Breakdown", 4),
                 BulletedList([
                     "✅ Length: 8+ characters",
-                    "❌ Length: 12+ characters (+40 pts)",
+                    "❌ Length: 12+ characters (+60 pts)",
                     "✅ Contains uppercase & lowercase letters",
                     "✅ Contains numbers"
+                ]),
+                Header("How to Improve Your Score", 4),
+                BulletedList([
+                    "Expand to 12+ characters to earn the full length bonus."
                 ]),
                 LineBreak(),
                 Row(
                     Button("Test Another", analyzer),
                     Button("View Past Passwords", history),
-                    Button("Back to Home", index),
-                ),
+                    Button("Back to Home", index)
+                )
             )
-        ],
-    ),
+        ]
+    )
 )
 
 # Unit test for the history route to ensure correct page rendering and state management
 assert_equal(
     history(State(history=[PasswordRecord("Secr******", 70, "Strong", [
         ("Length: 8+ characters", True),
-        ("Length: 12+ characters (+40 pts)", False),
+        ("Length: 12+ characters (+60 pts)", False),
         ("Contains uppercase & lowercase letters", True),
         ("Contains numbers", True)
     ])])),
@@ -623,7 +991,7 @@ assert_equal(
             current_password="",
             history=[PasswordRecord("Secr******", 70, "Strong", [
                 ("Length: 8+ characters", True),
-                ("Length: 12+ characters (+40 pts)", False),
+                ("Length: 12+ characters (+60 pts)", False),
                 ("Contains uppercase & lowercase letters", True),
                 ("Contains numbers", True)
             ])],
@@ -656,13 +1024,34 @@ assert_equal(
         [
             styled_page_container(
                 Header("Security Tips", 2),
-                Paragraph("1. Use passphrases combining 4+ random words."),
-                Paragraph("2. Avoid reusing passwords across critical services."),
-                LineBreak(),
-                Button("Back to Home", index),
+                Paragraph(
+                    "Practical habits to make your passwords harder to guess or crack:",
+                    style_color="#334155",
+                    style_margin_bottom="0.75rem"
+                ),
+                Div(
+                    BulletedList([
+                        "🔑 Use long passphrases (4+ random words or 12+ characters) instead of short, predictable words.",
+                        "🚫 Never reuse passwords across different accounts—especially email, banking, and school/work logins.",
+                        "🔢 Mix uppercase letters, lowercase letters, numbers, and symbols to raise strength and avoid penalties.",
+                        "🛡️ Turn on multi-factor authentication (MFA) and use a password manager to store unique credentials safely."
+                    ]),
+                    style_text_align="left",
+                    style_max_width="560px",
+                    style_width="100%",
+                    style_padding="1rem 1.25rem",
+                    style_margin_bottom="1.25rem",
+                    style_background_color="#f8fafc",
+                    style_border="1px solid #cbd5e1",
+                    style_border_radius="10px"
+                ),
+                Row(
+                    Button("Try the Analyzer", analyzer),
+                    Button("Back to Home", index)
+                )
             )
-        ],
-    ),
+        ]
+    )
 )
 
 # Unit test for the about route to ensure correct page rendering and state management
